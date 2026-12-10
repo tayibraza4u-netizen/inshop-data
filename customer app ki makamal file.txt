@@ -1,0 +1,3711 @@
+package com.example.inshop
+
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.Login
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.zIndex
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
+import coil.compose.AsyncImage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.util.Locale
+
+private const val PRODUCTS_API = "https://n8n.prohosiery.com/webhook/inshop-products"
+private const val ORDER_API = "https://n8n.prohosiery.com/webhook/inshop-order"
+private const val ORDER_STATUS_API = "https://n8n.prohosiery.com/webhook/inshop-order-status"
+private const val HELP_URL = "https://wa.me/923217357373"
+
+private val Forest = Color(0xFF15671F)
+private val Green = Color(0xFF2C8B1A)
+private val Mint = Color(0xFFE7F4D4)
+private val Page = Color(0xFFF8FBF0)
+private val Ink = Color(0xFF06270D)
+private val Muted = Color(0xFF5B6F5B)
+private val Deep = Color(0xFF02300E)
+private val Lime = Color(0xFF79E10A)
+private val AmberDeep = Color(0xFFE65100)
+private val AmberSoft = Color(0xFFFFF3E0)
+
+data class StoreProduct(
+    val code: String,
+    val name: String,
+    val price: Double,
+    val unit: String,
+    val category: String,
+    val stock: Double,
+    val imageUrl: String
+)
+
+/* ---------------------------------------------------------------
+ * NOTIFICATION MODEL
+ * --------------------------------------------------------------- */
+
+enum class NotificationType { PRICE, ORDER_STATUS }
+
+data class AppNotification(
+    val id: String,
+    val type: NotificationType,
+    val title: String,
+    val message: String
+)
+
+/* ---------------------------------------------------------------
+ * TRANSLATION SYSTEM
+ * --------------------------------------------------------------- */
+
+data class AppStrings(
+    val tagline: String,
+    val loginWithMobile: String,
+    val continueAsGuest: String,
+
+    val selectLanguage: String,
+    val languageSubtitle: String,
+    val englishLabel: String,
+    val urduLabel: String,
+    val romanLabel: String,
+    val continueBtn: String,
+
+    val welcomeToInshop: String,
+    val loginSubtitle: String,
+    val yourName: String,
+    val mobileNumber: String,
+    val whatsappOtpNote: String,
+    val nameAndMobileError: String,
+    val profileSavedMsg: String,
+
+    val deliveringToDoorstep: String,
+    val searchPlaceholder: String,
+    val shopByCategory: String,
+    val chooseWhatYouNeed: String,
+    val catAll: String,
+    val catVeg: String,
+    val catFruits: String,
+    val catMeat: String,
+    val catGrocery: String,
+    val catFastFood: String,
+    val popularProducts: String,
+    val productsHeading: String,
+    val freshPicksFairPrices: String,
+    val refresh: String,
+    val tryAgain: String,
+    val inStock: String,
+    val add: String,
+    val noProductsFound: String,
+    val noProductsAvailable: String,
+    val productsLoadError: String,
+    val promoTitle: String,
+    val promoSubtitle: String,
+    val homeDeliveryAvailable: String,
+
+    val myCart: String,
+    val reviewItems: String,
+    val cartEmpty: String,
+    val addProductsToContinue: String,
+    val startShopping: String,
+    val proceedToCheckout: String,
+    val subtotal: String,
+    val deliveryFee: String,
+    val totalAmount: String,
+
+    val checkout: String,
+    val checkoutSubtitle: String,
+    val deliveryDetails: String,
+    val fullName: String,
+    val completeAddress: String,
+    val paymentMethod: String,
+    val cash: String,
+    val sendPaymentTo: String,
+    val sendScreenshotNote: String,
+    val selectScreenshot: String,
+    val changeScreenshot: String,
+    val screenshotSelected: String,
+    val orderTotal: String,
+    val minOrderNote: String,
+    val placeOrder: String,
+    val sendingOrder: String,
+    val backToCart: String,
+
+    val allDetailsRequired: String,
+    val validMobile: String,
+    val minOrderError: String,
+    val screenshotRequired: String,
+    val orderSubmitError: String,
+    val cashSuccessTemplate: String,
+    val screenshotSuccessTemplate: String,
+
+    val orderSubmitted: String,
+    val continueShopping: String,
+
+    val myOrders: String,
+    val noOrdersYet: String,
+    val paymentLabel: String,
+    val totalLabel: String,
+    val ordersLocalNote: String,
+    val orderStatusUpdating: String,
+
+    val myAccount: String,
+    val guestCustomer: String,
+    val inshopCustomer: String,
+    val mobileNotAdded: String,
+    val mobileProfile: String,
+    val guestAccount: String,
+    val customerSupport: String,
+    val loginOrCreate: String,
+    val logout: String,
+    val languageLabel: String,
+
+    val supportTitle: String,
+    val supportBody: String,
+    val contactOnWhatsApp: String,
+
+    val navHome: String,
+    val navCart: String,
+    val navOrders: String,
+    val navAccount: String,
+
+    val statusPending: String,
+    val statusConfirmed: String,
+    val statusPreparing: String,
+    val statusOutForDelivery: String,
+    val statusDelivered: String,
+    val statusCancelled: String,
+    val statusPendingVerification: String,
+    val statusRejected: String,
+
+    val priceChangeTitle: String,
+    val priceChangeMessageTemplate: String,
+    val orderStatusChangeTitle: String,
+    val orderStatusChangeMessageTemplate: String
+)
+
+private fun englishStrings() = AppStrings(
+    tagline = "Freshness at your doorstep",
+    loginWithMobile = "Login with Mobile",
+    continueAsGuest = "Continue as Guest",
+
+    selectLanguage = "Select Language",
+    languageSubtitle = "Choose your preferred language",
+    englishLabel = "English",
+    urduLabel = "اردو",
+    romanLabel = "Roman Urdu",
+    continueBtn = "Continue",
+
+    welcomeToInshop = "Welcome to INSHOP",
+    loginSubtitle = "Enter your details to create an account.",
+    yourName = "Your Name",
+    mobileNumber = "Mobile Number",
+    whatsappOtpNote = "WhatsApp OTP verification will be enabled after Wasender connection.",
+    nameAndMobileError = "Please enter name and valid mobile number.",
+    profileSavedMsg = "Profile saved. WhatsApp OTP verification will activate after n8n connection.",
+
+    deliveringToDoorstep = "Delivering to your doorstep",
+    searchPlaceholder = "Search vegetables, fruits, grocery...",
+    shopByCategory = "Shop by Category",
+    chooseWhatYouNeed = "Choose what you need",
+    catAll = "All Items",
+    catVeg = "Vegetables",
+    catFruits = "Fruits",
+    catMeat = "Meat",
+    catGrocery = "Grocery",
+    catFastFood = "Fast Food",
+    popularProducts = "Popular Products",
+    productsHeading = "Products",
+    freshPicksFairPrices = "Fresh picks, fair prices",
+    refresh = "Refresh",
+    tryAgain = "Try Again",
+    inStock = "IN STOCK",
+    add = "Add",
+    noProductsFound = "No products found.",
+    noProductsAvailable = "No products available right now.",
+    productsLoadError = "Could not load products. Check internet.",
+    promoTitle = "FRESHNESS\nAT YOUR DOOR",
+    promoSubtitle = "Vegetables • Fruits • Meat • Grocery",
+    homeDeliveryAvailable = "Home delivery available",
+
+    myCart = "My Cart",
+    reviewItems = "Review your selected items",
+    cartEmpty = "Your cart is empty",
+    addProductsToContinue = "Add some fresh products to continue",
+    startShopping = "Start Shopping",
+    proceedToCheckout = "Proceed to Checkout",
+    subtotal = "Subtotal",
+    deliveryFee = "Delivery",
+    totalAmount = "Total Amount",
+
+    checkout = "Checkout",
+    checkoutSubtitle = "A few details and your order is on its way",
+    deliveryDetails = "Delivery Details",
+    fullName = "Full Name",
+    completeAddress = "Complete Delivery Address",
+    paymentMethod = "Payment Method",
+    cash = "Cash",
+    sendPaymentTo = "Send payment to",
+    sendScreenshotNote = "After payment, select a screenshot.",
+    selectScreenshot = "Select Payment Screenshot",
+    changeScreenshot = "Change Screenshot",
+    screenshotSelected = "Screenshot selected",
+    orderTotal = "Order Total",
+    minOrderNote = "Minimum order is Rs. 1,000.",
+    placeOrder = "Place Order",
+    sendingOrder = "Sending order...",
+    backToCart = "Back to Cart",
+
+    allDetailsRequired = "Please enter all customer details.",
+    validMobile = "Please enter a valid mobile number.",
+    minOrderError = "Minimum order should be Rs. 1,000.",
+    screenshotRequired = "Please select a payment screenshot.",
+    orderSubmitError = "Could not submit order. Please try again.",
+    cashSuccessTemplate = "Order received. Status: %s",
+    screenshotSuccessTemplate = "Order received. Payment screenshot sent for verification. Status: %s",
+
+    orderSubmitted = "Order Submitted!",
+    continueShopping = "Continue Shopping",
+
+    myOrders = "My Orders",
+    noOrdersYet = "No orders yet.",
+    paymentLabel = "Payment: ",
+    totalLabel = "Total: ",
+    ordersLocalNote = "Only orders saved on this device are shown here. Full server history will appear after n8n endpoint connection.",
+    orderStatusUpdating = "Updating status...",
+
+    myAccount = "My Account",
+    guestCustomer = "Guest Customer",
+    inshopCustomer = "INSHOP Customer",
+    mobileNotAdded = "Mobile number not added",
+    mobileProfile = "Mobile profile",
+    guestAccount = "Guest account",
+    customerSupport = "Customer Support",
+    loginOrCreate = "Login / Create Account",
+    logout = "Logout",
+    languageLabel = "Language",
+
+    supportTitle = "INSHOP Customer Support",
+    supportBody = "Need help with your order or shopping? Contact us on WhatsApp.",
+    contactOnWhatsApp = "Contact on WhatsApp",
+
+    navHome = "Home",
+    navCart = "Cart",
+    navOrders = "Orders",
+    navAccount = "Account",
+
+    statusPending = "Pending",
+    statusConfirmed = "Confirmed",
+    statusPreparing = "Preparing",
+    statusOutForDelivery = "Out for Delivery",
+    statusDelivered = "Delivered",
+    statusCancelled = "Cancelled",
+    statusPendingVerification = "Pending Verification",
+    statusRejected = "Rejected",
+
+    priceChangeTitle = "Price Changed",
+    priceChangeMessageTemplate = "{name} price changed: Rs. {old} → Rs. {new}",
+    orderStatusChangeTitle = "Order Status Updated",
+    orderStatusChangeMessageTemplate = "Order {orderId}: {old} → {new}"
+)
+
+private fun urduStrings() = AppStrings(
+    tagline = "آپ کے دروازے پر تازگی",
+    loginWithMobile = "موبائل سے لاگ ان کریں",
+    continueAsGuest = "مہمان کے طور پر جاری رکھیں",
+
+    selectLanguage = "زبان منتخب کریں",
+    languageSubtitle = "اپنی پسندیدہ زبان چنیں",
+    englishLabel = "English",
+    urduLabel = "اردو",
+    romanLabel = "رومن اردو",
+    continueBtn = "جاری رکھیں",
+
+    welcomeToInshop = "INSHOP میں خوش آمدید",
+    loginSubtitle = "اکاؤنٹ بنانے کے لیے اپنی تفصیلات درج کریں۔",
+    yourName = "آپ کا نام",
+    mobileNumber = "موبائل نمبر",
+    whatsappOtpNote = "واٹس ایپ OTP تصدیق Wasender کنکشن کے بعد فعال ہو گی۔",
+    nameAndMobileError = "براہ کرم نام اور درست موبائل نمبر درج کریں۔",
+    profileSavedMsg = "پروفائل محفوظ ہو گئی۔ n8n کنکشن کے بعد واٹس ایپ OTP فعال ہو گی۔",
+
+    deliveringToDoorstep = "آپ کے دروازے پر ڈیلیوری",
+    searchPlaceholder = "سبزیاں، پھل، گروسری تلاش کریں...",
+    shopByCategory = "زمرے کے مطابق خریدیں",
+    chooseWhatYouNeed = "جو چاہیں منتخب کریں",
+    catAll = "تمام اشیاء",
+    catVeg = "سبزیاں",
+    catFruits = "پھل",
+    catMeat = "گوشت",
+    catGrocery = "گروسری",
+    catFastFood = "فاسٹ فوڈ",
+    popularProducts = "مشہور مصنوعات",
+    productsHeading = "مصنوعات",
+    freshPicksFairPrices = "تازہ انتخاب، مناسب قیمتیں",
+    refresh = "تازہ کریں",
+    tryAgain = "دوبارہ کوشش کریں",
+    inStock = "دستیاب",
+    add = "شامل کریں",
+    noProductsFound = "کوئی مصنوعات نہیں ملی۔",
+    noProductsAvailable = "اس وقت کوئی مصنوعات دستیاب نہیں ہیں۔",
+    productsLoadError = "مصنوعات لوڈ نہیں ہو سکیں۔ انٹرنیٹ چیک کریں۔",
+    promoTitle = "تازگی\nآپ کے دروازے پر",
+    promoSubtitle = "سبزیاں • پھل • گوشت • گروسری",
+    homeDeliveryAvailable = "گھر پر ڈیلیوری دستیاب",
+
+    myCart = "میری ٹوکری",
+    reviewItems = "اپنی منتخب کردہ اشیاء کا جائزہ لیں",
+    cartEmpty = "آپ کی ٹوکری خالی ہے",
+    addProductsToContinue = "جاری رکھنے کے لیے کچھ تازہ مصنوعات شامل کریں",
+    startShopping = "خریداری شروع کریں",
+    proceedToCheckout = "چیک آؤٹ پر جائیں",
+    subtotal = "ذیلی رقم",
+    deliveryFee = "ڈیلیوری",
+    totalAmount = "کل رقم",
+
+    checkout = "چیک آؤٹ",
+    checkoutSubtitle = "چند تفصیلات اور آپ کا آرڈر راستے میں ہے",
+    deliveryDetails = "ڈیلیوری کی تفصیلات",
+    fullName = "پورا نام",
+    completeAddress = "مکمل ڈیلیوری پتہ",
+    paymentMethod = "ادائیگی کا طریقہ",
+    cash = "نقد",
+    sendPaymentTo = "ادائیگی بھیجیں",
+    sendScreenshotNote = "ادائیگی کے بعد اسکرین شاٹ منتخب کریں۔",
+    selectScreenshot = "ادائیگی اسکرین شاٹ منتخب کریں",
+    changeScreenshot = "اسکرین شاٹ تبدیل کریں",
+    screenshotSelected = "اسکرین شاٹ منتخب ہو گیا",
+    orderTotal = "آرڈر کل",
+    minOrderNote = "کم از کم آرڈر 1,000 روپے ہے۔",
+    placeOrder = "آرڈر دیں",
+    sendingOrder = "آرڈر بھیجا جا رہا ہے...",
+    backToCart = "ٹوکری پر واپس",
+
+    allDetailsRequired = "براہ کرم تمام کسٹمر تفصیلات درج کریں۔",
+    validMobile = "براہ کرم درست موبائل نمبر درج کریں۔",
+    minOrderError = "کم از کم آرڈر 1,000 روپے ہونا چاہیے۔",
+    screenshotRequired = "براہ کرم ادائیگی اسکرین شاٹ منتخب کریں۔",
+    orderSubmitError = "آرڈر جمع نہیں ہو سکا۔ دوبارہ کوشش کریں۔",
+    cashSuccessTemplate = "آرڈر موصول ہو گیا۔ حیثیت: %s",
+    screenshotSuccessTemplate = "آرڈر موصول ہو گیا۔ ادائیگی اسکرین شاٹ تصدیق کے لیے بھیج دیا گیا۔ حیثیت: %s",
+
+    orderSubmitted = "آرڈر جمع ہو گیا!",
+    continueShopping = "خریداری جاری رکھیں",
+
+    myOrders = "میرے آرڈرز",
+    noOrdersYet = "ابھی کوئی آرڈر نہیں ہے۔",
+    paymentLabel = "ادائیگی: ",
+    totalLabel = "کل: ",
+    ordersLocalNote = "یہاں صرف اس ڈیوائس پر محفوظ آرڈرز دکھائے جاتے ہیں۔ مکمل سرور ہسٹری n8n اینڈ پوائنٹ کنکشن کے بعد دستیاب ہو گی۔",
+    orderStatusUpdating = "حیثیت اپ ڈیٹ ہو رہی ہے...",
+
+    myAccount = "میرا اکاؤنٹ",
+    guestCustomer = "مہمان کسٹمر",
+    inshopCustomer = "INSHOP کسٹمر",
+    mobileNotAdded = "موبائل نمبر شامل نہیں",
+    mobileProfile = "موبائل پروفائل",
+    guestAccount = "مہمان اکاؤنٹ",
+    customerSupport = "کسٹمر سپورٹ",
+    loginOrCreate = "لاگ ان / اکاؤنٹ بنائیں",
+    logout = "لاگ آؤٹ",
+    languageLabel = "زبان",
+
+    supportTitle = "INSHOP کسٹمر سپورٹ",
+    supportBody = "آرڈر یا خریداری میں مدد چاہیے؟ واٹس ایپ پر رابطہ کریں۔",
+    contactOnWhatsApp = "واٹس ایپ پر رابطہ کریں",
+
+    navHome = "ہوم",
+    navCart = "ٹوکری",
+    navOrders = "آرڈرز",
+    navAccount = "اکاؤنٹ",
+
+    statusPending = "زیر التواء",
+    statusConfirmed = "تصدیق شدہ",
+    statusPreparing = "تیاری میں",
+    statusOutForDelivery = "ڈیلیوری کے لیے روانہ",
+    statusDelivered = "ڈیلیور ہو گیا",
+    statusCancelled = "منسوخ",
+    statusPendingVerification = "تصدیق زیر التواء",
+    statusRejected = "مسترد",
+
+    priceChangeTitle = "قیمت تبدیل ہوگئی",
+    priceChangeMessageTemplate = "{name} کی قیمت تبدیل ہوگئی: روپے {old} → روپے {new}",
+    orderStatusChangeTitle = "آرڈر کی حیثیت اپ ڈیٹ ہوگئی",
+    orderStatusChangeMessageTemplate = "آرڈر {orderId}: {old} → {new}"
+)
+
+private fun romanStrings() = AppStrings(
+    tagline = "Aap ke darwaze par taazgi",
+    loginWithMobile = "Mobile se login karein",
+    continueAsGuest = "Mehman ke tor par jari rakhein",
+
+    selectLanguage = "Zaban muntakhib karein",
+    languageSubtitle = "Apni pasandida zaban chunein",
+    englishLabel = "English",
+    urduLabel = "اردو",
+    romanLabel = "Roman Urdu",
+    continueBtn = "Jari rakhein",
+
+    welcomeToInshop = "INSHOP mein khush aamdeed",
+    loginSubtitle = "Account banane ke liye apni tafseelat darj karein.",
+    yourName = "Aap ka naam",
+    mobileNumber = "Mobile number",
+    whatsappOtpNote = "WhatsApp OTP tasdeeq Wasender connection ke baad faal hogi.",
+    nameAndMobileError = "Bara-e-karam naam aur durust mobile number darj karein.",
+    profileSavedMsg = "Profile mehfooz ho gayi. n8n connection ke baad WhatsApp OTP faal hogi.",
+
+    deliveringToDoorstep = "Aap ke darwaze par delivery",
+    searchPlaceholder = "Sabziyan, phal, grocery talash karein...",
+    shopByCategory = "Zamray ke mutabiq khareedein",
+    chooseWhatYouNeed = "Jo chahein muntakhib karein",
+    catAll = "Tamam ashya",
+    catVeg = "Sabziyan",
+    catFruits = "Phal",
+    catMeat = "Gosht",
+    catGrocery = "Grocery",
+    catFastFood = "Fast Food",
+    popularProducts = "Mashhoor products",
+    productsHeading = "Products",
+    freshPicksFairPrices = "Taaza intekhab, munasib qeematein",
+    refresh = "Refresh",
+    tryAgain = "Dobara koshish karein",
+    inStock = "DESTIYAB",
+    add = "Shamil karein",
+    noProductsFound = "Koi products nahi milein.",
+    noProductsAvailable = "Is waqt koi products destiyab nahi hain.",
+    productsLoadError = "Products load nahi ho sakein. Internet check karein.",
+    promoTitle = "TAAZGI\nAAP KE DARWAZE PAR",
+    promoSubtitle = "Sabziyan • Phal • Gosht • Grocery",
+    homeDeliveryAvailable = "Ghar par delivery destiyab",
+
+    myCart = "Meri Tokri",
+    reviewItems = "Apni muntakhib items ka jaiza lein",
+    cartEmpty = "Aap ki tokri khali hai",
+    addProductsToContinue = "Jari rakhne ke liye kuch taaza products shamil karein",
+    startShopping = "Kharidaari shuru karein",
+    proceedToCheckout = "Checkout par jayein",
+    subtotal = "Subtotal",
+    deliveryFee = "Delivery",
+    totalAmount = "Kul raqam",
+
+    checkout = "Checkout",
+    checkoutSubtitle = "Chand tafseelat aur aap ka order raaste mein hai",
+    deliveryDetails = "Delivery ki tafseelat",
+    fullName = "Poora naam",
+    completeAddress = "Mukammal delivery pata",
+    paymentMethod = "Adaigi ka tareeqa",
+    cash = "Cash",
+    sendPaymentTo = "Adaigi bhejein",
+    sendScreenshotNote = "Adaigi ke baad screenshot muntakhib karein.",
+    selectScreenshot = "Adaigi screenshot muntakhib karein",
+    changeScreenshot = "Screenshot tabdeel karein",
+    screenshotSelected = "Screenshot muntakhib ho gaya",
+    orderTotal = "Order total",
+    minOrderNote = "Kam az kam order 1,000 rupees hai.",
+    placeOrder = "Order dein",
+    sendingOrder = "Order bheja ja raha hai...",
+    backToCart = "Tokri par wapas",
+
+    allDetailsRequired = "Bara-e-karam tamam customer tafseelat darj karein.",
+    validMobile = "Bara-e-karam durust mobile number darj karein.",
+    minOrderError = "Kam az kam order 1,000 rupees hona chahiye.",
+    screenshotRequired = "Bara-e-karam adaigi screenshot muntakhib karein.",
+    orderSubmitError = "Order jama nahi ho saka. Dobara koshish karein.",
+    cashSuccessTemplate = "Order receive ho gaya. Status: %s",
+    screenshotSuccessTemplate = "Order receive ho gaya. Payment screenshot verification ke liye bhej diya gaya. Status: %s",
+
+    orderSubmitted = "Order jama ho gaya!",
+    continueShopping = "Kharidaari jari rakhein",
+
+    myOrders = "Mere Orders",
+    noOrdersYet = "Abhi koi order nahi hai.",
+    paymentLabel = "Adaigi: ",
+    totalLabel = "Kul: ",
+    ordersLocalNote = "Yahan sirf is device par mehfooz orders dikhte hain. Mukammal server history n8n endpoint connection ke baad ayegi.",
+    orderStatusUpdating = "Status update ho raha hai...",
+
+    myAccount = "Mera Account",
+    guestCustomer = "Mehman Customer",
+    inshopCustomer = "INSHOP Customer",
+    mobileNotAdded = "Mobile number shamil nahi",
+    mobileProfile = "Mobile profile",
+    guestAccount = "Mehman account",
+    customerSupport = "Customer Support",
+    loginOrCreate = "Login / Account banayein",
+    logout = "Logout",
+    languageLabel = "Zaban",
+
+    supportTitle = "INSHOP Customer Support",
+    supportBody = "Order ya kharidaari mein madad chahiye? WhatsApp par rabta karein.",
+    contactOnWhatsApp = "WhatsApp par rabta karein",
+
+    navHome = "Home",
+    navCart = "Tokri",
+    navOrders = "Orders",
+    navAccount = "Account",
+
+    statusPending = "Pending",
+    statusConfirmed = "Confirmed",
+    statusPreparing = "Taiyari mein",
+    statusOutForDelivery = "Delivery ke liye rawana",
+    statusDelivered = "Deliver ho gaya",
+    statusCancelled = "Mansookh",
+    statusPendingVerification = "Tasdeeq zer-e-iltiwa",
+    statusRejected = "Mustarad",
+
+    priceChangeTitle = "Qeemat tabdeel ho gayi",
+    priceChangeMessageTemplate = "{name} ki qeemat tabdeel ho gayi: Rs. {old} → Rs. {new}",
+    orderStatusChangeTitle = "Order ki haisiyat update ho gayi",
+    orderStatusChangeMessageTemplate = "Order {orderId}: {old} → {new}"
+)
+
+private val LocalStrings = staticCompositionLocalOf { englishStrings() }
+
+/* ---------------------------------------------------------------
+ * ACTIVITY
+ * --------------------------------------------------------------- */
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            MaterialTheme(
+                colorScheme = lightColorScheme(
+                    primary = Forest,
+                    secondary = Green,
+                    background = Page,
+                    surface = Color.White
+                )
+            ) {
+                InshopApp()
+            }
+        }
+    }
+}
+
+private fun Context.findLifecycleOwner(): LifecycleOwner? {
+    var ctx: Context? = this
+    while (ctx is ContextWrapper) {
+        if (ctx is LifecycleOwner) return ctx
+        ctx = ctx.baseContext
+    }
+    return ctx as? LifecycleOwner
+}
+
+/* ---------------------------------------------------------------
+ * MAIN APP
+ * --------------------------------------------------------------- */
+
+@Composable
+fun InshopApp() {
+
+    val context = LocalContext.current
+    val prefs = remember {
+        context.getSharedPreferences("inshop_customer", Context.MODE_PRIVATE)
+    }
+
+    val scope = rememberCoroutineScope()
+
+    var language by remember {
+        mutableStateOf(prefs.getString("language", "") ?: "")
+    }
+
+    val strings = remember(language) {
+        when (language) {
+            "ur" -> urduStrings()
+            "ur_roman" -> romanStrings()
+            else -> englishStrings()
+        }
+    }
+
+    val layoutDir =
+        if (language == "ur") LayoutDirection.Rtl else LayoutDirection.Ltr
+
+    val currentStrings = rememberUpdatedState(strings)
+
+    var products by remember { mutableStateOf(emptyList<StoreProduct>()) }
+    var cart by rememberSaveable(
+        stateSaver = Saver<Map<String, Int>, HashMap<String, Int>>(
+            save = { HashMap(it) },
+            restore = { it }
+        )
+    ) { mutableStateOf(mapOf<String, Int>()) }
+
+    var category by rememberSaveable { mutableStateOf("All") }
+    var search by rememberSaveable { mutableStateOf("") }
+
+    var languageReturn by rememberSaveable { mutableStateOf("") }
+
+    var screen by rememberSaveable {
+        mutableStateOf(
+            when {
+                language.isBlank() -> "language"
+                prefs.getBoolean("guest", false) ||
+                        prefs.getBoolean("logged_in", false) -> "home"
+                else -> "welcome"
+            }
+        )
+    }
+
+    val screenState = rememberUpdatedState(screen)
+
+    // Products loading/message are separate from the form (login/checkout) message,
+    // so a product refresh never wipes a checkout or login error.
+    var loading by remember { mutableStateOf(true) }
+    var productsMessage by remember { mutableStateOf("") }
+    var message by rememberSaveable { mutableStateOf("") }
+    var placingOrder by remember { mutableStateOf(false) }
+    // Same Order ID is reused when the customer retries the same cart.
+    var pendingOrderId by rememberSaveable { mutableStateOf("") }
+
+    var customerName by rememberSaveable {
+        mutableStateOf(prefs.getString("name", "") ?: "")
+    }
+
+    var mobile by rememberSaveable {
+        mutableStateOf(prefs.getString("mobile", "") ?: "")
+    }
+
+    var address by rememberSaveable { mutableStateOf("") }
+    var payment by rememberSaveable { mutableStateOf("Cash") }
+    var screenshot by rememberSaveable { mutableStateOf<Uri?>(null) }
+    var orderStatus by rememberSaveable { mutableStateOf("") }
+
+    var orderHistory by remember {
+        mutableStateOf(loadSavedOrders(prefs))
+    }
+
+    val currentOrderHistory = rememberUpdatedState(orderHistory)
+
+    var isGuest by remember {
+        mutableStateOf(prefs.getBoolean("guest", false))
+    }
+
+    var loggedIn by remember {
+        mutableStateOf(prefs.getBoolean("logged_in", false))
+    }
+
+    // ---------- Notifications state ----------
+    var currentNotification by remember { mutableStateOf<AppNotification?>(null) }
+    var pendingNotifications by remember { mutableStateOf(listOf<AppNotification>()) }
+    val currentPending = rememberUpdatedState(pendingNotifications)
+
+    fun enqueueNotifications(list: List<AppNotification>) {
+        if (list.isEmpty()) return
+        if (currentNotification == null && pendingNotifications.isEmpty()) {
+            currentNotification = list.first()
+            pendingNotifications = list.drop(1)
+        } else {
+            pendingNotifications = pendingNotifications + list
+        }
+    }
+
+    // Auto-dismiss current notification after 5 seconds
+    LaunchedEffect(currentNotification?.id) {
+        val id = currentNotification?.id ?: return@LaunchedEffect
+        delay(5000)
+        if (currentNotification?.id == id) {
+            currentNotification = null
+        }
+    }
+
+    // When current becomes null, wait for exit animation, then pick next pending
+    LaunchedEffect(currentNotification == null) {
+        if (currentNotification == null && currentPending.value.isNotEmpty()) {
+            delay(350)
+            if (currentNotification == null && currentPending.value.isNotEmpty()) {
+                val next = currentPending.value.first()
+                currentNotification = next
+                pendingNotifications = currentPending.value.drop(1)
+            }
+        }
+    }
+
+    // Clear notifications when on onboarding-type screens
+    LaunchedEffect(screen) {
+        if (screen in listOf("language", "welcome", "login")) {
+            currentNotification = null
+            pendingNotifications = emptyList()
+        }
+    }
+
+    // ---------- Lifecycle ----------
+    val lifecycleOwner = remember(context) { context.findLifecycleOwner() }
+
+    var isAppResumed by remember { mutableStateOf(true) }
+
+    DisposableEffect(lifecycleOwner) {
+        val owner = lifecycleOwner
+        if (owner == null) {
+            onDispose { }
+        } else {
+            val observer = LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_RESUME -> isAppResumed = true
+                    Lifecycle.Event.ON_PAUSE -> isAppResumed = false
+                    else -> { }
+                }
+            }
+            owner.lifecycle.addObserver(observer)
+            onDispose {
+                owner.lifecycle.removeObserver(observer)
+            }
+        }
+    }
+
+    val imagePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { screenshot = it }
+
+    // Tracked previously seen prices for change detection
+    var previousPrices by remember { mutableStateOf<Map<String, Double>?>(null) }
+    val currentPreviousPrices = rememberUpdatedState(previousPrices)
+
+    // Keep the cart in step with the latest products: drop items that are no
+    // longer available and cap quantities at the current stock.
+    fun syncCart(latest: List<StoreProduct>) {
+        val byCode = latest.associateBy { it.code }
+        val synced = mutableMapOf<String, Int>()
+        cart.forEach { (code, qty) ->
+            val p = byCode[code]
+            if (p != null) {
+                val capped = qty.coerceAtMost(p.stock.toInt())
+                if (capped > 0) synced[code] = capped
+            }
+        }
+        if (synced != cart) {
+            cart = synced
+            pendingOrderId = ""
+        }
+    }
+
+    // Manual product refresh
+    fun loadProducts() {
+        val s = strings
+        scope.launch {
+            loading = true
+            productsMessage = ""
+            try {
+                val result = withContext(Dispatchers.IO) { fetchProducts() }
+
+                val prev = currentPreviousPrices.value
+                if (prev != null) {
+                    val notifs = mutableListOf<AppNotification>()
+                    result.forEach { p ->
+                        val old = prev[p.code] ?: return@forEach
+                        if (old != p.price) {
+                            val body = s.priceChangeMessageTemplate
+                                .replace("{name}", p.name)
+                                .replace("{old}", formatMoney(old))
+                                .replace("{new}", formatMoney(p.price))
+                            notifs.add(
+                                AppNotification(
+                                    id = "price_${p.code}_${System.nanoTime()}",
+                                    type = NotificationType.PRICE,
+                                    title = s.priceChangeTitle,
+                                    message = body
+                                )
+                            )
+                        }
+                    }
+                    if (notifs.isNotEmpty() &&
+                        screenState.value !in listOf("language", "welcome", "login")
+                    ) {
+                        enqueueNotifications(notifs)
+                    }
+                }
+
+                val merged = prev.orEmpty().toMutableMap()
+                result.forEach { merged[it.code] = it.price }
+                previousPrices = merged
+                products = result
+                syncCart(result)
+                productsMessage = if (result.isEmpty()) s.noProductsAvailable else ""
+            } catch (e: Exception) {
+                productsMessage = s.productsLoadError
+            }
+            loading = false
+        }
+    }
+
+    // ---------- AUTOMATIC PRODUCT REFRESH — every 30 seconds, only while the app is open ----------
+    LaunchedEffect(Unit) {
+        try {
+            val first = withContext(Dispatchers.IO) { fetchProducts() }
+            products = first
+            syncCart(first)
+            previousPrices = first.associate { it.code to it.price }
+            productsMessage = if (first.isEmpty())
+                currentStrings.value.noProductsAvailable else ""
+        } catch (e: Exception) {
+            productsMessage = currentStrings.value.productsLoadError
+        }
+        loading = false
+
+        while (true) {
+            delay(30000)
+            if (!isAppResumed) continue
+            try {
+                val latest = withContext(Dispatchers.IO) { fetchProducts() }
+
+                val prev = currentPreviousPrices.value
+                if (prev != null) {
+                    val notifs = mutableListOf<AppNotification>()
+                    latest.forEach { p ->
+                        val old = prev[p.code] ?: return@forEach
+                        if (old != p.price) {
+                            val s = currentStrings.value
+                            val body = s.priceChangeMessageTemplate
+                                .replace("{name}", p.name)
+                                .replace("{old}", formatMoney(old))
+                                .replace("{new}", formatMoney(p.price))
+                            notifs.add(
+                                AppNotification(
+                                    id = "price_${p.code}_${System.nanoTime()}",
+                                    type = NotificationType.PRICE,
+                                    title = s.priceChangeTitle,
+                                    message = body
+                                )
+                            )
+                        }
+                    }
+                    if (notifs.isNotEmpty() &&
+                        screenState.value !in listOf("language", "welcome", "login")
+                    ) {
+                        enqueueNotifications(notifs)
+                    }
+                }
+
+                val merged = prev.orEmpty().toMutableMap()
+                latest.forEach { merged[it.code] = it.price }
+                previousPrices = merged
+                products = latest
+                syncCart(latest)
+                productsMessage = if (latest.isEmpty())
+                    currentStrings.value.noProductsAvailable else ""
+            } catch (e: Exception) {
+                if (products.isEmpty()) {
+                    productsMessage = currentStrings.value.productsLoadError
+                }
+            }
+        }
+    }
+
+    // ---------- AUTOMATIC ORDER STATUS REFRESH ----------
+    // Runs only while My Orders screen is open AND app is RESUMED.
+    // Stops automatically when the My Orders screen is closed or app backgrounded.
+    var orderStatusFirstFetchDone by remember { mutableStateOf(false) }
+
+    LaunchedEffect(screen, isAppResumed) {
+        if (screen != "orders" || !isAppResumed) return@LaunchedEffect
+
+        while (true) {
+            try {
+                val snapshot = currentOrderHistory.value
+                if (snapshot.isNotEmpty()) {
+                    val (newList, changes) = refreshOrderStatuses(snapshot)
+
+                    if (newList != snapshot) {
+                        orderHistory = newList
+                        saveOrders(prefs, newList)
+                    }
+
+                    if (orderStatusFirstFetchDone &&
+                        changes.isNotEmpty() &&
+                        screenState.value !in listOf("language", "welcome", "login")
+                    ) {
+                        val s = currentStrings.value
+                        val notifs = changes.map { change ->
+                            val oldT = translateStatus(change.oldStatus, s)
+                            val newT = translateStatus(change.newStatus, s)
+                            val body = s.orderStatusChangeMessageTemplate
+                                .replace("{orderId}", change.orderId)
+                                .replace("{old}", oldT)
+                                .replace("{new}", newT)
+                            AppNotification(
+                                id = "order_${change.orderId}_${System.nanoTime()}",
+                                type = NotificationType.ORDER_STATUS,
+                                title = s.orderStatusChangeTitle,
+                                message = body
+                            )
+                        }
+                        enqueueNotifications(notifs)
+                    }
+                    orderStatusFirstFetchDone = true
+                }
+            } catch (e: Exception) {
+                // safe ignore — existing order status remains
+            }
+            delay(15000)
+        }
+    }
+
+    val categories = listOf(
+        CategoryInfo("All", strings.catAll, Icons.Default.Apps),
+        CategoryInfo("Fresh Vegetables", strings.catVeg, Icons.Default.Eco),
+        CategoryInfo("Fresh Fruits", strings.catFruits, Icons.Default.Spa),
+        CategoryInfo("Fresh Meat", strings.catMeat, Icons.Default.SetMeal),
+        CategoryInfo("Grocery", strings.catGrocery, Icons.Default.ShoppingBasket),
+        CategoryInfo("Fast Food & Juice", strings.catFastFood, Icons.Default.LocalPizza)
+    )
+
+    val filtered = products.filter { p ->
+        (category == "All" || categoryMatches(p.category, category)) &&
+                (search.isBlank() ||
+                        p.name.contains(search.trim(), true) ||
+                        p.category.contains(search.trim(), true))
+    }
+
+    val cartProducts = products.filter { cart.containsKey(it.code) }
+
+    val subtotal = cartProducts.sumOf {
+        it.price * (cart[it.code] ?: 0)
+    }
+
+    val delivery = if (subtotal > 0) 100.0 else 0.0
+    val total = subtotal + delivery
+    val itemCount = cart.values.sum()
+
+    fun changeQty(product: StoreProduct, delta: Int) {
+        val old = cart[product.code] ?: 0
+        val next = (old + delta).coerceIn(
+            0,
+            product.stock.toInt().coerceAtLeast(0)
+        )
+        cart = if (next == 0) {
+            cart - product.code
+        } else {
+            cart + (product.code to next)
+        }
+        // cart changed, so the next order is a new one
+        pendingOrderId = ""
+    }
+
+    // ---------- Phone back button ----------
+    BackHandler(
+        enabled = screen in listOf(
+            "login", "cart", "checkout", "success", "orders", "account", "help"
+        ) || (screen == "language" && languageReturn.isNotBlank())
+    ) {
+        when (screen) {
+            "login" -> { screen = "welcome" }
+            "checkout" -> { screen = "cart" }
+            "help" -> { screen = "account" }
+            "language" -> {
+                screen = languageReturn
+                languageReturn = ""
+            }
+            else -> { screen = "home" }
+        }
+    }
+
+    CompositionLocalProvider(
+        LocalStrings provides strings,
+        LocalLayoutDirection provides layoutDir
+    ) {
+
+        Box(Modifier.fillMaxSize()) {
+
+            Scaffold(
+                containerColor = Page,
+
+                bottomBar = {
+                    if (screen !in listOf("welcome", "login", "language")) {
+                        NavigationBar(
+                            containerColor = Color.White,
+                            tonalElevation = 8.dp
+                        ) {
+                            NavigationBarItem(
+                                selected = screen == "home",
+                                onClick = { screen = "home" },
+                                icon = { Icon(Icons.Default.Home, null) },
+                                label = { Text(strings.navHome) }
+                            )
+                            NavigationBarItem(
+                                selected = screen == "cart" || screen == "checkout",
+                                onClick = { screen = "cart" },
+                                icon = {
+                                    BadgedBox(
+                                        badge = {
+                                            if (itemCount > 0) {
+                                                Badge { Text(itemCount.toString()) }
+                                            }
+                                        }
+                                    ) {
+                                        Icon(Icons.Default.ShoppingCart, null)
+                                    }
+                                },
+                                label = { Text(strings.navCart) }
+                            )
+                            NavigationBarItem(
+                                selected = screen == "orders",
+                                onClick = { screen = "orders" },
+                                icon = { Icon(Icons.AutoMirrored.Filled.ReceiptLong, null) },
+                                label = { Text(strings.navOrders) }
+                            )
+                            NavigationBarItem(
+                                selected = screen == "account",
+                                onClick = { screen = "account" },
+                                icon = { Icon(Icons.Default.Person, null) },
+                                label = { Text(strings.navAccount) }
+                            )
+                        }
+                    }
+                }
+
+            ) { padding ->
+
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(padding)
+                ) {
+
+                    when (screen) {
+
+                        "language" -> LanguageScreen(
+                            selected = language,
+                            onSelect = { code ->
+                                language = code
+                                prefs.edit().putString("language", code).apply()
+                            },
+                            onContinue = {
+                                if (languageReturn.isNotBlank()) {
+                                    screen = languageReturn
+                                    languageReturn = ""
+                                } else {
+                                    screen = if (isGuest || loggedIn) "home" else "welcome"
+                                }
+                            }
+                        )
+
+                        "welcome" -> WelcomeScreen(
+                            onLogin = { screen = "login" },
+                            onGuest = {
+                                isGuest = true
+                                loggedIn = false
+                                prefs.edit()
+                                    .putBoolean("guest", true)
+                                    .putBoolean("logged_in", false)
+                                    .apply()
+                                screen = "home"
+                            }
+                        )
+
+                        "login" -> LoginScreen(
+                            name = customerName,
+                            onName = { customerName = it },
+                            mobile = mobile,
+                            onMobile = { mobile = it },
+                            onBack = { screen = "welcome" },
+                            onGuest = {
+                                isGuest = true
+                                prefs.edit().putBoolean("guest", true).apply()
+                                screen = "home"
+                            },
+                            onContinue = {
+                                if (customerName.isBlank() ||
+                                    mobile.filter { it.isDigit() }.length < 10
+                                ) {
+                                    message = strings.nameAndMobileError
+                                } else {
+                                    loggedIn = true
+                                    isGuest = false
+                                    prefs.edit()
+                                        .putString("name", customerName.trim())
+                                        .putString("mobile", mobile.trim())
+                                        .putBoolean("logged_in", true)
+                                        .putBoolean("guest", false)
+                                        .apply()
+                                    message = strings.profileSavedMsg
+                                    screen = "account"
+                                }
+                            },
+                            message = message
+                        )
+
+                        "home" -> HomeScreen(
+                            products = filtered,
+                            categories = categories,
+                            selectedCategory = category,
+                            search = search,
+                            cart = cart,
+                            loading = loading,
+                            message = productsMessage,
+                            onSearch = { search = it },
+                            onCategory = { category = it },
+                            onRefresh = { loadProducts() },
+                            onAdd = { changeQty(it, 1) },
+                            onIncrease = { changeQty(it, 1) },
+                            onDecrease = { changeQty(it, -1) },
+                            onCart = { screen = "cart" }
+                        )
+
+                        "cart" -> CartScreen(
+                            products = cartProducts,
+                            cart = cart,
+                            subtotal = subtotal,
+                            delivery = delivery,
+                            total = total,
+                            onIncrease = { code ->
+                                products.find { it.code == code }?.let {
+                                    changeQty(it, 1)
+                                }
+                            },
+                            onDecrease = { code ->
+                                products.find { it.code == code }?.let {
+                                    changeQty(it, -1)
+                                }
+                            },
+                            onCheckout = {
+                                message = ""
+                                screen = "checkout"
+                            },
+                            onHome = { screen = "home" }
+                        )
+
+                        "checkout" -> CheckoutScreen(
+                            customerName = customerName,
+                            onNameChange = { customerName = it },
+                            mobile = mobile,
+                            onMobileChange = { mobile = it },
+                            address = address,
+                            onAddressChange = { address = it },
+                            payment = payment,
+                            onPaymentChange = {
+                                payment = it
+                                screenshot = null
+                            },
+                            screenshot = screenshot,
+                            onPickScreenshot = { imagePicker.launch("image/*") },
+                            total = total,
+                            subtotal = subtotal,
+                            loading = placingOrder,
+                            message = message,
+                            onBack = { screen = "cart" },
+                            onPlaceOrder = {
+                                when {
+                                    // ignore a second tap while an order is being sent
+                                    placingOrder -> { }
+
+                                    customerName.isBlank() ||
+                                            mobile.isBlank() ||
+                                            address.isBlank() -> {
+                                        message = strings.allDetailsRequired
+                                    }
+
+                                    mobile.filter { it.isDigit() }.length < 10 -> {
+                                        message = strings.validMobile
+                                    }
+
+                                    subtotal < 1000 -> {
+                                        message = strings.minOrderError
+                                    }
+
+                                    payment != "Cash" && screenshot == null -> {
+                                        message = strings.screenshotRequired
+                                    }
+
+                                    else -> scope.launch {
+                                        placingOrder = true
+                                        message = ""
+                                        try {
+                                            if (pendingOrderId.isBlank()) {
+                                                pendingOrderId =
+                                                    "IN${System.currentTimeMillis()}${(100..999).random()}"
+                                            }
+                                            val orderId = pendingOrderId
+
+                                            val itemJson = cartProducts.map { p ->
+                                                JSONObject().apply {
+                                                    put("Code", p.code)
+                                                    put("Product", p.name)
+                                                    put("Price", p.price)
+                                                    put("Unit", p.unit)
+                                                    put("Quantity", cart[p.code] ?: 0)
+                                                    put(
+                                                        "Total",
+                                                        p.price * (cart[p.code] ?: 0)
+                                                    )
+                                                }
+                                            }
+
+                                            val result = withContext(Dispatchers.IO) {
+                                                submitOrder(
+                                                    context,
+                                                    orderId,
+                                                    customerName.trim(),
+                                                    mobile.trim(),
+                                                    address.trim(),
+                                                    payment,
+                                                    itemJson,
+                                                    subtotal,
+                                                    delivery,
+                                                    total,
+                                                    screenshot,
+                                                    strings.cashSuccessTemplate,
+                                                    strings.screenshotSuccessTemplate
+                                                )
+                                            }
+
+                                            if (result.success) {
+                                                orderStatus = result.message
+
+                                                val saved = JSONObject().apply {
+                                                    put("OrderID", orderId)
+                                                    put("Date", System.currentTimeMillis())
+                                                    put("CustomerName", customerName.trim())
+                                                    put("Mobile", mobile.trim())
+                                                    put("Address", address.trim())
+                                                    put("Payment", payment)
+                                                    put("Items", JSONArray(itemJson))
+                                                    put("Subtotal", subtotal)
+                                                    put("Delivery", delivery)
+                                                    put("Total", total)
+                                                    put("Status", result.statusCode)
+                                                }
+
+                                                orderHistory =
+                                                    listOf(saved.toString()) + orderHistory
+
+                                                saveOrders(prefs, orderHistory)
+
+                                                prefs.edit()
+                                                    .putString("name", customerName.trim())
+                                                    .putString("mobile", mobile.trim())
+                                                    .apply()
+
+                                                cart = emptyMap()
+                                                pendingOrderId = ""
+                                                screenshot = null
+                                                screen = "success"
+                                            } else {
+                                                message = result.message.ifBlank {
+                                                    strings.orderSubmitError
+                                                }
+                                            }
+                                        } catch (e: Exception) {
+                                            message = strings.orderSubmitError
+                                        }
+                                        placingOrder = false
+                                    }
+                                }
+                            }
+                        )
+
+                        "success" -> OrderSuccessScreen(orderStatus) {
+                            message = ""
+                            screen = "orders"
+                        }
+
+                        "orders" -> MyOrdersScreen(
+                            orderHistory,
+                            onBack = { screen = "home" }
+                        )
+
+                        "account" -> AccountScreen(
+                            customerName,
+                            mobile,
+                            loggedIn,
+                            isGuest,
+                            onOrders = { screen = "orders" },
+                            onLogin = { screen = "login" },
+                            onLogout = {
+                                loggedIn = false
+                                isGuest = false
+                                customerName = ""
+                                mobile = ""
+                                address = ""
+                                cart = emptyMap()
+                                pendingOrderId = ""
+                                screenshot = null
+                                message = ""
+                                prefs.edit()
+                                    .remove("name")
+                                    .remove("mobile")
+                                    .putBoolean("logged_in", false)
+                                    .putBoolean("guest", false)
+                                    .apply()
+                                screen = "welcome"
+                            },
+                            onHelp = { screen = "help" },
+                            onLanguage = {
+                                languageReturn = "account"
+                                screen = "language"
+                            }
+                        )
+
+                        "help" -> HelpScreen()
+                    }
+                }
+            }
+
+            // ---------- Notification popup overlay ----------
+            if (screen !in listOf("language", "welcome", "login")) {
+                NotificationPopup(
+                    notification = currentNotification,
+                    onDismiss = { id ->
+                        if (currentNotification?.id == id) {
+                            currentNotification = null
+                        } else {
+                            pendingNotifications =
+                                pendingNotifications.filterNot { it.id == id }
+                        }
+                    },
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .statusBarsPadding()
+                        .padding(top = 8.dp)
+                        .zIndex(10f)
+                )
+            }
+        }
+    }
+}
+
+/* ---------------------------------------------------------------
+ * NOTIFICATION POPUP
+ * --------------------------------------------------------------- */
+
+@Composable
+private fun NotificationPopup(
+    notification: AppNotification?,
+    onDismiss: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var displayNotification by remember { mutableStateOf<AppNotification?>(null) }
+    var isVisible by remember { mutableStateOf(false) }
+
+    LaunchedEffect(notification) {
+        if (notification != null) {
+            displayNotification = notification
+            isVisible = true
+        } else {
+            isVisible = false
+            delay(320)
+            displayNotification = null
+        }
+    }
+
+    AnimatedVisibility(
+        visible = isVisible,
+        enter = slideInVertically(
+            animationSpec = tween(320),
+            initialOffsetY = { -it }
+        ) + fadeIn(animationSpec = tween(320)),
+        exit = slideOutVertically(
+            animationSpec = tween(320),
+            targetOffsetY = { -it }
+        ) + fadeOut(animationSpec = tween(320)),
+        modifier = modifier
+    ) {
+        displayNotification?.let { notif ->
+            NotificationCard(notif, onDismiss)
+        }
+    }
+}
+
+@Composable
+private fun NotificationCard(
+    notification: AppNotification,
+    onDismiss: (String) -> Unit
+) {
+    val bgColor = when (notification.type) {
+        NotificationType.PRICE -> AmberSoft
+        NotificationType.ORDER_STATUS -> Mint
+    }
+    val accent = when (notification.type) {
+        NotificationType.PRICE -> AmberDeep
+        NotificationType.ORDER_STATUS -> Forest
+    }
+    val icon = when (notification.type) {
+        NotificationType.PRICE -> Icons.Default.LocalOffer
+        NotificationType.ORDER_STATUS -> Icons.Default.NotificationsActive
+    }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = bgColor),
+        elevation = CardDefaults.cardElevation(defaultElevation = 10.dp)
+    ) {
+        Row(
+            Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(accent),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            Spacer(Modifier.width(11.dp))
+
+            Column(Modifier.weight(1f)) {
+                Text(
+                    notification.title,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 13.sp,
+                    color = accent,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    notification.message,
+                    fontSize = 13.sp,
+                    color = Ink,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Spacer(Modifier.width(6.dp))
+
+            IconButton(
+                onClick = { onDismiss(notification.id) },
+                modifier = Modifier.size(30.dp)
+            ) {
+                Icon(
+                    Icons.Default.Close,
+                    contentDescription = "Dismiss",
+                    tint = Muted,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}
+
+/* ---------------------------------------------------------------
+ * ORDER STATUS HELPERS
+ * --------------------------------------------------------------- */
+
+private data class StatusChange(
+    val orderId: String,
+    val oldStatus: String,
+    val newStatus: String
+)
+
+private fun translateStatus(status: String, strings: AppStrings): String {
+    return when (status.trim().lowercase(Locale.ROOT)) {
+        "pending" -> strings.statusPending
+        "confirmed" -> strings.statusConfirmed
+        "preparing", "processing" -> strings.statusPreparing
+        "out for delivery", "out_for_delivery", "shipped" ->
+            strings.statusOutForDelivery
+        "delivered", "completed" -> strings.statusDelivered
+        "cancelled", "canceled" -> strings.statusCancelled
+        "pending verification" -> strings.statusPendingVerification
+        "rejected" -> strings.statusRejected
+        else -> status
+    }
+}
+
+private fun statusColor(status: String): Color {
+    return when (status.trim().lowercase(Locale.ROOT)) {
+        "delivered", "completed" -> Green
+        "cancelled", "canceled", "rejected" -> Color(0xFFB3261E)
+        "out for delivery", "out_for_delivery", "shipped" -> Forest
+        else -> Green
+    }
+}
+
+private suspend fun refreshOrderStatuses(
+    orders: List<String>
+): Pair<List<String>, List<StatusChange>> {
+    if (orders.isEmpty()) return orders to emptyList()
+
+    var updated = orders
+    val changes = mutableListOf<StatusChange>()
+
+    for (raw in orders) {
+        try {
+            val obj = JSONObject(raw)
+            val orderId = obj.optString("OrderID", "").trim()
+            if (orderId.isBlank()) continue
+
+            // Delivered and cancelled orders never change again
+            val known = obj.optString("Status", "").trim().lowercase(Locale.ROOT)
+            if (known == "delivered" || known == "cancelled") continue
+
+            val latestStatus = withContext(Dispatchers.IO) {
+                fetchOrderStatus(orderId)
+            }
+            if (latestStatus.isNullOrBlank()) continue
+
+            val currentStatus = obj.optString("Status", "").trim()
+            if (currentStatus == latestStatus) continue
+
+            obj.put("Status", latestStatus)
+            val newRaw = obj.toString()
+            updated = updated.map { item ->
+                if (item == raw) newRaw else item
+            }
+            changes.add(StatusChange(orderId, currentStatus, latestStatus))
+        } catch (e: Exception) {
+            // skip this order, keep existing status
+        }
+    }
+    return updated to changes
+}
+
+/* ---------------------------------------------------------------
+ * LANGUAGE SCREEN
+ * --------------------------------------------------------------- */
+
+@Composable
+private fun LanguageScreen(
+    selected: String,
+    onSelect: (String) -> Unit,
+    onContinue: () -> Unit
+) {
+    val strings = LocalStrings.current
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(Page)
+            .padding(26.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            Modifier
+                .size(120.dp)
+                .clip(RoundedCornerShape(30.dp))
+                .background(Color.White),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                painter = painterResource(R.drawable.inshop_logo),
+                contentDescription = "INSHOP Logo",
+                modifier = Modifier.fillMaxSize().padding(4.dp),
+                contentScale = ContentScale.Fit
+            )
+        }
+
+        Spacer(Modifier.height(20.dp))
+
+        Text(
+            strings.selectLanguage,
+            fontSize = 26.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = Forest
+        )
+
+        Text(
+            strings.languageSubtitle,
+            color = Muted,
+            fontSize = 13.sp
+        )
+
+        Spacer(Modifier.height(26.dp))
+
+        LanguageOption("en", strings.englishLabel, selected, onSelect)
+        Spacer(Modifier.height(10.dp))
+        LanguageOption("ur", strings.urduLabel, selected, onSelect)
+        Spacer(Modifier.height(10.dp))
+        LanguageOption("ur_roman", strings.romanLabel, selected, onSelect)
+
+        Spacer(Modifier.height(26.dp))
+
+        Button(
+            onClick = onContinue,
+            enabled = selected.isNotBlank(),
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+            shape = RoundedCornerShape(15.dp)
+        ) {
+            Text(strings.continueBtn, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun LanguageOption(
+    code: String,
+    label: String,
+    selected: String,
+    onSelect: (String) -> Unit
+) {
+    val isSel = selected == code
+    Card(
+        Modifier
+            .fillMaxWidth()
+            .clickable { onSelect(code) },
+        colors = CardDefaults.cardColors(
+            containerColor = if (isSel) Forest else Color.White
+        ),
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = if (isSel) 6.dp else 2.dp
+        ),
+        shape = RoundedCornerShape(14.dp)
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .background(
+                    if (isSel) Brush.linearGradient(listOf(Deep, Forest, Green))
+                    else SolidColor(Color.White)
+                )
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            RadioButton(
+                selected = isSel,
+                onClick = { onSelect(code) }
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                label,
+                color = if (isSel) Color.White else Ink,
+                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp
+            )
+        }
+    }
+}
+
+/* ---------------------------------------------------------------
+ * WELCOME SCREEN
+ * --------------------------------------------------------------- */
+
+@Composable
+private fun WelcomeScreen(
+    onLogin: () -> Unit,
+    onGuest: () -> Unit
+) {
+    val strings = LocalStrings.current
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(Page)
+            .padding(26.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            Modifier
+                .size(150.dp)
+                .clip(RoundedCornerShape(34.dp))
+                .background(Color.White),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                painter = painterResource(R.drawable.inshop_logo),
+                contentDescription = "INSHOP Logo",
+                modifier = Modifier.fillMaxSize().padding(5.dp),
+                contentScale = ContentScale.Fit
+            )
+        }
+
+        Spacer(Modifier.height(22.dp))
+
+        Text(
+            "INSHOP",
+            color = Forest,
+            fontSize = 34.sp,
+            fontWeight = FontWeight.Black,
+            letterSpacing = 2.sp
+        )
+
+        Text(
+            strings.tagline,
+            color = Muted,
+            fontSize = 14.sp
+        )
+
+        Spacer(Modifier.height(38.dp))
+
+        Button(
+            onClick = onLogin,
+            modifier = Modifier.fillMaxWidth().height(54.dp),
+            shape = RoundedCornerShape(15.dp)
+        ) {
+            Icon(Icons.Default.PhoneAndroid, null)
+            Spacer(Modifier.width(8.dp))
+            Text(strings.loginWithMobile)
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        OutlinedButton(
+            onClick = onGuest,
+            modifier = Modifier.fillMaxWidth().height(54.dp),
+            shape = RoundedCornerShape(15.dp)
+        ) {
+            Icon(Icons.Default.PersonOutline, null)
+            Spacer(Modifier.width(8.dp))
+            Text(strings.continueAsGuest)
+        }
+    }
+}
+
+/* ---------------------------------------------------------------
+ * LOGIN SCREEN
+ * --------------------------------------------------------------- */
+
+@Composable
+private fun LoginScreen(
+    name: String,
+    onName: (String) -> Unit,
+    mobile: String,
+    onMobile: (String) -> Unit,
+    onBack: () -> Unit,
+    onGuest: () -> Unit,
+    onContinue: () -> Unit,
+    message: String
+) {
+    val strings = LocalStrings.current
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(22.dp),
+        verticalArrangement = Arrangement.Center
+    ) {
+        IconButton(onClick = onBack) {
+            Icon(
+                Icons.AutoMirrored.Filled.ArrowBack,
+                null,
+                tint = Forest
+            )
+        }
+
+        Text(
+            strings.welcomeToInshop,
+            fontSize = 27.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = Forest
+        )
+
+        Text(
+            strings.loginSubtitle,
+            color = Muted
+        )
+
+        Spacer(Modifier.height(24.dp))
+
+        OutlinedTextField(
+            name,
+            onName,
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text(strings.yourName) },
+            singleLine = true
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        OutlinedTextField(
+            mobile,
+            onMobile,
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text(strings.mobileNumber) },
+            placeholder = { Text("03XXXXXXXXX") },
+            singleLine = true
+        )
+
+        if (message.isNotBlank()) {
+            Text(
+                message,
+                color = Forest,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 10.dp)
+            )
+        }
+
+        Spacer(Modifier.height(18.dp))
+
+        Button(
+            onClick = onContinue,
+            modifier = Modifier.fillMaxWidth().height(52.dp)
+        ) {
+            Text(strings.continueBtn)
+        }
+
+        Text(
+            strings.whatsappOtpNote,
+            color = Muted,
+            fontSize = 11.sp,
+            modifier = Modifier.padding(top = 10.dp)
+        )
+
+        TextButton(
+            onClick = onGuest,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(strings.continueAsGuest)
+        }
+    }
+}
+
+/* ---------------------------------------------------------------
+ * MY ORDERS SCREEN
+ * --------------------------------------------------------------- */
+
+@Composable
+private fun MyOrdersScreen(
+    orders: List<String>,
+    onBack: () -> Unit
+) {
+    val strings = LocalStrings.current
+
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, null)
+            }
+            Text(
+                strings.myOrders,
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold,
+                color = Forest
+            )
+        }
+
+        if (orders.isEmpty()) {
+            Box(
+                Modifier.weight(1f).fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(strings.noOrdersYet, color = Muted)
+            }
+        } else {
+            LazyColumn(contentPadding = PaddingValues(bottom = 14.dp)) {
+                items(orders) { raw ->
+                    val order = remember(raw) {
+                        try {
+                            JSONObject(raw)
+                        } catch (e: Exception) {
+                            JSONObject()
+                        }
+                    }
+
+                    val orderItems = order.optJSONArray("Items")
+                    val rawStatus = order.optString("Status", "Pending")
+                    val translatedStatus = translateStatus(rawStatus, strings)
+                    val statusTint = statusColor(rawStatus)
+
+                    Card(
+                        Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = Color.White
+                        ),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Column(Modifier.padding(15.dp)) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    order.optString("OrderID", "Order"),
+                                    fontWeight = FontWeight.Bold,
+                                    color = Forest
+                                )
+
+                                Box(
+                                    Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(statusTint.copy(alpha = 0.12f))
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                ) {
+                                    Text(
+                                        translatedStatus,
+                                        color = statusTint,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp
+                                    )
+                                }
+                            }
+
+                            Text(
+                                strings.paymentLabel +
+                                        order.optString("Payment", "Cash"),
+                                color = Muted,
+                                fontSize = 12.sp
+                            )
+
+                            if (orderItems != null) {
+                                for (i in 0 until orderItems.length()) {
+                                    val item = orderItems.optJSONObject(i) ?: continue
+                                    Text(
+                                        "${item.optString("Product")} × ${item.optInt("Quantity")} — Rs. ${formatMoney(item.optDouble("Total"))}",
+                                        color = Ink,
+                                        fontSize = 12.sp
+                                    )
+                                }
+                            }
+
+                            HorizontalDivider(
+                                Modifier.padding(vertical = 8.dp),
+                                color = Page
+                            )
+
+                            Text(
+                                strings.totalLabel +
+                                        "Rs. ${formatMoney(order.optDouble("Total"))}",
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Forest
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Text(
+            strings.ordersLocalNote,
+            color = Muted,
+            fontSize = 11.sp
+        )
+    }
+}
+
+/* ---------------------------------------------------------------
+ * ACCOUNT SCREEN
+ * --------------------------------------------------------------- */
+
+@Composable
+private fun AccountScreen(
+    name: String,
+    mobile: String,
+    loggedIn: Boolean,
+    guest: Boolean,
+    onOrders: () -> Unit,
+    onLogin: () -> Unit,
+    onLogout: () -> Unit,
+    onHelp: () -> Unit,
+    onLanguage: () -> Unit
+) {
+    val strings = LocalStrings.current
+
+    Column(Modifier.fillMaxSize().padding(20.dp)) {
+
+        Text(
+            strings.myAccount,
+            fontSize = 26.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = Forest
+        )
+
+        Spacer(Modifier.height(18.dp))
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            shape = RoundedCornerShape(20.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                Modifier.padding(18.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    Modifier.size(58.dp).clip(CircleShape).background(Mint),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Default.Person,
+                        null,
+                        tint = Forest,
+                        modifier = Modifier.size(34.dp)
+                    )
+                }
+
+                Spacer(Modifier.width(13.dp))
+
+                Column {
+                    Text(
+                        if (name.isBlank()) {
+                            if (guest) strings.guestCustomer
+                            else strings.inshopCustomer
+                        } else name,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp,
+                        color = Ink
+                    )
+
+                    Text(
+                        mobile.ifBlank { strings.mobileNotAdded },
+                        color = Muted,
+                        fontSize = 12.sp
+                    )
+
+                    Text(
+                        if (loggedIn) strings.mobileProfile
+                        else strings.guestAccount,
+                        color = Green,
+                        fontSize = 11.sp
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
+
+        AccountAction(strings.myOrders, Icons.AutoMirrored.Filled.ReceiptLong, onOrders)
+        AccountAction(strings.customerSupport, Icons.Default.SupportAgent, onHelp)
+        AccountAction(strings.languageLabel, Icons.Default.Language, onLanguage)
+
+        if (!loggedIn) {
+            AccountAction(strings.loginOrCreate, Icons.AutoMirrored.Filled.Login, onLogin)
+        } else {
+            AccountAction(strings.logout, Icons.AutoMirrored.Filled.Logout, onLogout)
+        }
+    }
+}
+
+@Composable
+private fun AccountAction(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit
+) {
+    Card(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 5.dp)
+            .clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = RoundedCornerShape(14.dp)
+    ) {
+        Row(
+            Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(icon, null, tint = Forest)
+            Spacer(Modifier.width(12.dp))
+            Text(
+                label,
+                modifier = Modifier.weight(1f),
+                fontWeight = FontWeight.SemiBold
+            )
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                null,
+                tint = Muted
+            )
+        }
+    }
+}
+
+/* ---------------------------------------------------------------
+ * PERSISTENCE HELPERS
+ * --------------------------------------------------------------- */
+
+private fun saveOrders(
+    prefs: android.content.SharedPreferences,
+    orders: List<String>
+) {
+    val array = JSONArray()
+    orders.forEach {
+        try {
+            array.put(JSONObject(it))
+        } catch (e: Exception) {
+        }
+    }
+    prefs.edit().putString("orders", array.toString()).apply()
+}
+
+private fun loadSavedOrders(
+    prefs: android.content.SharedPreferences
+): List<String> {
+    val raw = prefs.getString("orders", "[]") ?: "[]"
+    return try {
+        val array = JSONArray(raw)
+        (0 until array.length()).mapNotNull {
+            array.optJSONObject(it)?.toString()
+        }
+    } catch (e: Exception) {
+        emptyList()
+    }
+}
+
+private data class CategoryInfo(
+    val key: String,
+    val label: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector
+)
+
+/* ---------------------------------------------------------------
+ * HOME SCREEN
+ * --------------------------------------------------------------- */
+
+@Composable
+private fun HomeScreen(
+    products: List<StoreProduct>,
+    categories: List<CategoryInfo>,
+    selectedCategory: String,
+    search: String,
+    cart: Map<String, Int>,
+    loading: Boolean,
+    message: String,
+    onSearch: (String) -> Unit,
+    onCategory: (String) -> Unit,
+    onRefresh: () -> Unit,
+    onAdd: (StoreProduct) -> Unit,
+    onIncrease: (StoreProduct) -> Unit,
+    onDecrease: (StoreProduct) -> Unit,
+    onCart: () -> Unit
+) {
+    val strings = LocalStrings.current
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 18.dp)
+    ) {
+
+        item {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(Deep, Deep, Forest),
+                            start = Offset(0f, Float.POSITIVE_INFINITY),
+                            end = Offset(Float.POSITIVE_INFINITY, 0f)
+                        )
+                    )
+            ) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = 16.dp,
+                            bottom = 62.dp
+                        )
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Image(
+                                painter = painterResource(R.drawable.inshop_logo),
+                                contentDescription = "INSHOP Logo",
+                                modifier = Modifier.size(66.dp),
+                                contentScale = ContentScale.Fit
+                            )
+
+                            Spacer(Modifier.width(10.dp))
+
+                            Column {
+                                Text(
+                                    buildAnnotatedString {
+                                        append("IN")
+                                        withStyle(SpanStyle(color = Lime)) {
+                                            append("SHOP")
+                                        }
+                                    },
+                                    color = Color.White,
+                                    fontSize = 27.sp,
+                                    lineHeight = 30.sp,
+                                    fontWeight = FontWeight.Black,
+                                    letterSpacing = 0.5.sp
+                                )
+                                Text(
+                                    strings.tagline,
+                                    color = Color.White.copy(alpha = .9f),
+                                    fontSize = 13.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        Spacer(Modifier.width(8.dp))
+
+                        IconButton(
+                            onClick = onCart,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = .15f))
+                        ) {
+                            Icon(
+                                Icons.Default.ShoppingBag,
+                                "Cart",
+                                tint = Color.White,
+                                modifier = Modifier.size(25.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(20.dp))
+
+                    Text(
+                        strings.welcomeToInshop,
+                        color = Color.White,
+                        fontSize = 22.sp,
+                        lineHeight = 27.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+
+                    Spacer(Modifier.height(4.dp))
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Default.LocationOn,
+                            null,
+                            tint = Lime,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            strings.deliveringToDoorstep,
+                            color = Color.White.copy(alpha = .9f),
+                            fontSize = 14.sp
+                        )
+                    }
+
+                    Spacer(Modifier.height(16.dp))
+
+                    OutlinedTextField(
+                        value = search,
+                        onValueChange = onSearch,
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text(strings.searchPlaceholder) },
+                        leadingIcon = {
+                            Icon(Icons.Default.Search, null, tint = Forest)
+                        },
+                        trailingIcon = {
+                            if (search.isNotEmpty()) {
+                                IconButton(onClick = { onSearch("") }) {
+                                    Icon(Icons.Default.Close, null)
+                                }
+                            }
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = Color.White,
+                            unfocusedContainerColor = Color.White,
+                            focusedBorderColor = Color.White,
+                            unfocusedBorderColor = Color.White,
+                            focusedTextColor = Ink,
+                            unfocusedTextColor = Ink
+                        )
+                    )
+                }
+
+                // Neeche wala lehar jaisa kinara (halki sabz patti ke saath)
+                Canvas(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(50.dp)
+                ) {
+                    val sx = size.width / 400f
+                    val sy = size.height / 60f
+
+                    val swoosh = Path().apply {
+                        moveTo(0f, 14f * sy)
+                        cubicTo(110f * sx, 70f * sy, 290f * sx, 62f * sy, 400f * sx, 0f)
+                        lineTo(400f * sx, 18f * sy)
+                        cubicTo(290f * sx, 66f * sy, 110f * sx, 72f * sy, 0f, 26f * sy)
+                        close()
+                    }
+                    drawPath(swoosh, Lime.copy(alpha = .45f))
+
+                    val page = Path().apply {
+                        moveTo(0f, 24f * sy)
+                        cubicTo(110f * sx, 72f * sy, 290f * sx, 66f * sy, 400f * sx, 14f * sy)
+                        lineTo(400f * sx, 61f * sy)
+                        lineTo(0f, 61f * sy)
+                        close()
+                    }
+                    drawPath(page, Page)
+                }
+            }
+        }
+
+        item { PromoBanner() }
+
+        item {
+            SectionHeading(strings.shopByCategory, strings.chooseWhatYouNeed)
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                categories.forEach { c ->
+                    CategoryTile(c, selectedCategory == c.key) {
+                        onCategory(c.key)
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+        }
+
+        item {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        start = 16.dp,
+                        end = 12.dp,
+                        top = 12.dp,
+                        bottom = 8.dp
+                    ),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column {
+                    Text(
+                        if (selectedCategory == "All") {
+                            strings.popularProducts
+                        } else {
+                            categories.firstOrNull {
+                                it.key == selectedCategory
+                            }?.label ?: strings.productsHeading
+                        },
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Ink
+                    )
+                    Text(
+                        strings.freshPicksFairPrices,
+                        fontSize = 12.sp,
+                        color = Muted
+                    )
+                }
+
+                TextButton(onClick = onRefresh) {
+                    Icon(
+                        Icons.Default.Refresh,
+                        null,
+                        modifier = Modifier.size(17.dp)
+                    )
+                    Text(" " + strings.refresh)
+                }
+            }
+        }
+
+        if (loading) {
+            item {
+                Box(
+                    Modifier.fillMaxWidth().padding(30.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = Green)
+                }
+            }
+        }
+
+        if (!loading && products.isEmpty()) {
+            item {
+                Column(
+                    Modifier.fillMaxWidth().padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(
+                        Icons.Default.Inventory2,
+                        null,
+                        tint = Muted,
+                        modifier = Modifier.size(42.dp)
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        message.ifBlank { strings.noProductsFound },
+                        color = Muted
+                    )
+                    TextButton(onClick = onRefresh) {
+                        Text(strings.tryAgain)
+                    }
+                }
+            }
+        }
+
+        items(products.chunked(2)) { rowProducts ->
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 11.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                rowProducts.forEach { product ->
+                    ProductGridCard(
+                        product,
+                        cart[product.code] ?: 0,
+                        onAdd = { onAdd(product) },
+                        onIncrease = { onIncrease(product) },
+                        onDecrease = { onDecrease(product) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                if (rowProducts.size == 1) {
+                    Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PromoBanner() {
+    val strings = LocalStrings.current
+
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 14.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(
+                Brush.linearGradient(
+                    listOf(Color(0xFFDDEDBE), Color(0xFFB7EB7D))
+                )
+            )
+            .padding(17.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                strings.promoTitle,
+                color = Forest,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 21.sp,
+                lineHeight = 25.sp
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                strings.promoSubtitle,
+                color = Color(0xFF295A2C),
+                fontSize = 11.sp
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Default.LocalShipping,
+                    null,
+                    tint = Forest,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    "  " + strings.homeDeliveryAvailable,
+                    color = Forest,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 11.sp
+                )
+            }
+        }
+
+        Box(
+            Modifier
+                .size(92.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = .75f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.Default.Eco,
+                null,
+                tint = Green,
+                modifier = Modifier.size(57.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun SectionHeading(title: String, subtitle: String) {
+    Column(
+        Modifier.padding(
+            start = 16.dp,
+            top = 5.dp,
+            bottom = 12.dp
+        )
+    ) {
+        Text(
+            title,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+            color = Ink
+        )
+        Text(subtitle, fontSize = 12.sp, color = Muted)
+    }
+}
+
+@Composable
+private fun CategoryTile(
+    category: CategoryInfo,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Column(
+        Modifier
+            .width(88.dp)
+            .shadow(if (selected) 6.dp else 2.dp, RoundedCornerShape(17.dp))
+            .clip(RoundedCornerShape(17.dp))
+            .background(
+                if (selected) Brush.linearGradient(listOf(Deep, Forest, Green))
+                else SolidColor(Color.White)
+            )
+            .clickable(onClick = onClick)
+            .padding(vertical = 13.dp, horizontal = 7.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            Modifier
+                .size(43.dp)
+                .clip(CircleShape)
+                .background(if (selected) Color.White.copy(alpha = .16f) else Mint),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                category.icon,
+                null,
+                tint = if (selected) Color.White else Forest,
+                modifier = Modifier.size(24.dp)
+            )
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        Text(
+            category.label,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (selected) Color.White else Ink,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun ProductGridCard(
+    product: StoreProduct,
+    quantity: Int,
+    onAdd: () -> Unit,
+    onIncrease: () -> Unit,
+    onDecrease: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val strings = LocalStrings.current
+
+    Card(
+        modifier = modifier.padding(bottom = 10.dp),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(9.dp)) {
+
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(112.dp)
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(Mint),
+                contentAlignment = Alignment.Center
+            ) {
+                if (product.imageUrl.isNotBlank()) {
+                    AsyncImage(
+                        model = product.imageUrl,
+                        contentDescription = product.name,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Icon(
+                        Icons.Default.Eco,
+                        null,
+                        tint = Green,
+                        modifier = Modifier.size(48.dp)
+                    )
+                }
+
+                if (product.stock > 0) {
+                    Text(
+                        strings.inStock,
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(6.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color.White.copy(alpha = .94f))
+                            .padding(horizontal = 6.dp, vertical = 3.dp),
+                        color = Forest,
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(9.dp))
+
+            Text(
+                product.name,
+                fontWeight = FontWeight.Bold,
+                color = Ink,
+                fontSize = 14.sp,
+                maxLines = 2,
+                minLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                lineHeight = 17.sp
+            )
+
+            Text(
+                product.unit,
+                color = Muted,
+                fontSize = 11.sp,
+                maxLines = 1
+            )
+
+            Spacer(Modifier.height(5.dp))
+
+            Text(
+                "Rs. ${formatMoney(product.price)}",
+                color = Forest,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 15.sp
+            )
+
+            Spacer(Modifier.height(8.dp))
+
+            if (quantity == 0) {
+                Button(
+                    onClick = onAdd,
+                    enabled = product.stock >= 1,
+                    modifier = Modifier.fillMaxWidth().height(38.dp),
+                    contentPadding = PaddingValues(2.dp),
+                    shape = RoundedCornerShape(11.dp)
+                ) {
+                    Icon(
+                        Icons.Default.Add,
+                        null,
+                        modifier = Modifier.size(17.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        strings.add,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            } else {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(38.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(Mint),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    IconButton(
+                        onClick = onDecrease,
+                        modifier = Modifier.size(34.dp)
+                    ) {
+                        Icon(Icons.Default.Remove, null, tint = Forest)
+                    }
+                    Text(
+                        quantity.toString(),
+                        color = Forest,
+                        fontWeight = FontWeight.Bold
+                    )
+                    IconButton(
+                        onClick = onIncrease,
+                        enabled = quantity < product.stock.toInt(),
+                        modifier = Modifier.size(34.dp)
+                    ) {
+                        Icon(Icons.Default.Add, null, tint = Forest)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/* ---------------------------------------------------------------
+ * CART SCREEN
+ * --------------------------------------------------------------- */
+
+@Composable
+private fun CartScreen(
+    products: List<StoreProduct>,
+    cart: Map<String, Int>,
+    subtotal: Double,
+    delivery: Double,
+    total: Double,
+    onIncrease: (String) -> Unit,
+    onDecrease: (String) -> Unit,
+    onCheckout: () -> Unit,
+    onHome: () -> Unit
+) {
+    val strings = LocalStrings.current
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+    ) {
+        Text(
+            strings.myCart,
+            fontSize = 25.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = Ink
+        )
+        Text(
+            strings.reviewItems,
+            color = Muted,
+            fontSize = 13.sp
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        if (products.isEmpty()) {
+            Box(
+                Modifier.weight(1f).fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(
+                        Icons.Default.ShoppingCart,
+                        null,
+                        tint = Green,
+                        modifier = Modifier.size(65.dp)
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        strings.cartEmpty,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp
+                    )
+                    Text(
+                        strings.addProductsToContinue,
+                        color = Muted,
+                        fontSize = 12.sp
+                    )
+                    Spacer(Modifier.height(15.dp))
+                    Button(onClick = onHome) {
+                        Text(strings.startShopping)
+                    }
+                }
+            }
+        } else {
+            LazyColumn(
+                Modifier.weight(1f),
+                contentPadding = PaddingValues(bottom = 8.dp)
+            ) {
+                items(products, key = { it.code }) { p ->
+                    Card(
+                        Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = Color.White
+                        ),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Row(
+                            Modifier.padding(13.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            AsyncImage(
+                                model = p.imageUrl.ifBlank { null },
+                                contentDescription = p.name,
+                                modifier = Modifier
+                                    .size(66.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Mint),
+                                contentScale = ContentScale.Crop
+                            )
+
+                            Spacer(Modifier.width(11.dp))
+
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    p.name,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Ink,
+                                    maxLines = 2
+                                )
+                                Text(
+                                    "Rs. ${formatMoney(p.price)} / ${p.unit}",
+                                    color = Muted,
+                                    fontSize = 11.sp
+                                )
+                                Text(
+                                    "Rs. ${formatMoney(p.price * (cart[p.code] ?: 0))}",
+                                    color = Forest,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+
+                            QuantityControl(
+                                cart[p.code] ?: 0,
+                                { onDecrease(p.code) },
+                                { onIncrease(p.code) }
+                            )
+                        }
+                    }
+                }
+            }
+
+            OrderTotals(subtotal, delivery, total)
+
+            Button(
+                onClick = onCheckout,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text(
+                    strings.proceedToCheckout,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.width(8.dp))
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, null)
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuantityControl(
+    quantity: Int,
+    onMinus: () -> Unit,
+    onPlus: () -> Unit
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(Mint)
+    ) {
+        IconButton(
+            onClick = onMinus,
+            modifier = Modifier.size(34.dp)
+        ) {
+            Icon(Icons.Default.Remove, null, tint = Forest)
+        }
+        Text(
+            quantity.toString(),
+            color = Forest,
+            fontWeight = FontWeight.Bold
+        )
+        IconButton(
+            onClick = onPlus,
+            modifier = Modifier.size(34.dp)
+        ) {
+            Icon(Icons.Default.Add, null, tint = Forest)
+        }
+    }
+}
+
+@Composable
+private fun OrderTotals(
+    subtotal: Double,
+    delivery: Double,
+    total: Double
+) {
+    val strings = LocalStrings.current
+
+    Card(
+        Modifier.fillMaxWidth().padding(vertical = 12.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Column(Modifier.padding(15.dp)) {
+
+            TotalRow(strings.subtotal, subtotal)
+            TotalRow(strings.deliveryFee, delivery)
+
+            HorizontalDivider(
+                Modifier.padding(vertical = 9.dp),
+                color = Page
+            )
+
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    strings.totalAmount,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 17.sp,
+                    color = Ink
+                )
+                Text(
+                    "Rs. ${formatMoney(total)}",
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 19.sp,
+                    color = Forest
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TotalRow(label: String, amount: Double) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(label, color = Muted, fontSize = 13.sp)
+        Text(
+            "Rs. ${formatMoney(amount)}",
+            color = Ink,
+            fontSize = 13.sp
+        )
+    }
+}
+
+/* ---------------------------------------------------------------
+ * CHECKOUT SCREEN
+ * --------------------------------------------------------------- */
+
+@Composable
+private fun CheckoutScreen(
+    customerName: String,
+    onNameChange: (String) -> Unit,
+    mobile: String,
+    onMobileChange: (String) -> Unit,
+    address: String,
+    onAddressChange: (String) -> Unit,
+    payment: String,
+    onPaymentChange: (String) -> Unit,
+    screenshot: Uri?,
+    onPickScreenshot: () -> Unit,
+    total: Double,
+    subtotal: Double,
+    loading: Boolean,
+    message: String,
+    onBack: () -> Unit,
+    onPlaceOrder: () -> Unit
+) {
+    val strings = LocalStrings.current
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp)
+    ) {
+        Text(
+            strings.checkout,
+            fontSize = 25.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = Ink
+        )
+        Text(
+            strings.checkoutSubtitle,
+            color = Muted,
+            fontSize = 12.sp
+        )
+
+        Spacer(Modifier.height(15.dp))
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            shape = RoundedCornerShape(17.dp)
+        ) {
+            Column(Modifier.padding(15.dp)) {
+                Text(
+                    strings.deliveryDetails,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 17.sp,
+                    color = Ink
+                )
+                Spacer(Modifier.height(9.dp))
+
+                OutlinedTextField(
+                    customerName,
+                    onNameChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(strings.fullName) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp)
+                )
+
+                Spacer(Modifier.height(8.dp))
+
+                OutlinedTextField(
+                    mobile,
+                    onMobileChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(strings.mobileNumber) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp)
+                )
+
+                Spacer(Modifier.height(8.dp))
+
+                OutlinedTextField(
+                    address,
+                    onAddressChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(strings.completeAddress) },
+                    minLines = 2,
+                    shape = RoundedCornerShape(12.dp)
+                )
+            }
+        }
+
+        Spacer(Modifier.height(13.dp))
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            shape = RoundedCornerShape(17.dp)
+        ) {
+            Column(Modifier.padding(15.dp)) {
+                Text(
+                    strings.paymentMethod,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 17.sp,
+                    color = Ink
+                )
+
+                listOf("Cash", "JazzCash", "EasyPaisa").forEach { method ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(11.dp))
+                            .clickable { onPaymentChange(method) }
+                            .padding(vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = payment == method,
+                            onClick = { onPaymentChange(method) }
+                        )
+                        Icon(
+                            when (method) {
+                                "Cash" -> Icons.Default.Payments
+                                "JazzCash" -> Icons.Default.AccountBalanceWallet
+                                else -> Icons.Default.Wallet
+                            },
+                            null,
+                            tint = Forest
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            if (method == "Cash") strings.cash else method,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+
+                if (payment != "Cash") {
+                    HorizontalDivider(
+                        Modifier.padding(vertical = 8.dp),
+                        color = Page
+                    )
+
+                    Text(strings.sendPaymentTo, color = Muted, fontSize = 12.sp)
+                    Text(
+                        "03217357373",
+                        color = Forest,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        strings.sendScreenshotNote,
+                        color = Muted,
+                        fontSize = 12.sp
+                    )
+
+                    Spacer(Modifier.height(8.dp))
+
+                    OutlinedButton(
+                        onClick = onPickScreenshot,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.UploadFile, null)
+                        Spacer(Modifier.width(7.dp))
+                        Text(
+                            if (screenshot == null) {
+                                strings.selectScreenshot
+                            } else {
+                                strings.changeScreenshot
+                            }
+                        )
+                    }
+
+                    if (screenshot != null) {
+                        Text(
+                            strings.screenshotSelected,
+                            color = Green,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Mint),
+            shape = RoundedCornerShape(15.dp)
+        ) {
+            Column(Modifier.padding(15.dp)) {
+                Text(
+                    strings.orderTotal,
+                    color = Forest,
+                    fontSize = 13.sp
+                )
+                Text(
+                    "Rs. ${formatMoney(total)}",
+                    color = Forest,
+                    fontSize = 25.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+                if (subtotal < 1000) {
+                    Text(
+                        strings.minOrderNote,
+                        color = Color(0xFF9A5A00),
+                        fontSize = 12.sp
+                    )
+                }
+            }
+        }
+
+        if (message.isNotBlank()) {
+            Text(
+                message,
+                color = Color(0xFFB3261E),
+                modifier = Modifier.padding(top = 9.dp),
+                fontSize = 13.sp
+            )
+        }
+
+        Button(
+            onClick = onPlaceOrder,
+            enabled = !loading,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .padding(top = 7.dp),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            if (loading) {
+                CircularProgressIndicator(
+                    Modifier.size(19.dp),
+                    color = Color.White,
+                    strokeWidth = 2.dp
+                )
+                Spacer(Modifier.width(9.dp))
+                Text(strings.sendingOrder)
+            } else {
+                Text(
+                    strings.placeOrder,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.width(8.dp))
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, null)
+            }
+        }
+
+        TextButton(
+            onClick = onBack,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(strings.backToCart)
+        }
+    }
+}
+
+/* ---------------------------------------------------------------
+ * SUCCESS SCREEN
+ * --------------------------------------------------------------- */
+
+@Composable
+private fun OrderSuccessScreen(
+    status: String,
+    onHome: () -> Unit
+) {
+    val strings = LocalStrings.current
+
+    Column(
+        Modifier.fillMaxSize().padding(26.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            Modifier
+                .size(105.dp)
+                .clip(CircleShape)
+                .background(Mint),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.Default.CheckCircle,
+                null,
+                tint = Green,
+                modifier = Modifier.size(68.dp)
+            )
+        }
+
+        Spacer(Modifier.height(20.dp))
+
+        Text(
+            strings.orderSubmitted,
+            fontSize = 25.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = Forest
+        )
+
+        Spacer(Modifier.height(9.dp))
+
+        Text(status, fontSize = 14.sp, color = Muted)
+
+        Spacer(Modifier.height(24.dp))
+
+        Button(
+            onClick = onHome,
+            modifier = Modifier.fillMaxWidth().height(50.dp),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Text(strings.continueShopping)
+        }
+    }
+}
+
+/* ---------------------------------------------------------------
+ * HELP SCREEN
+ * --------------------------------------------------------------- */
+
+@Composable
+private fun HelpScreen() {
+    val context = LocalContext.current
+    val strings = LocalStrings.current
+
+    Column(
+        Modifier.fillMaxSize().padding(25.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            Modifier
+                .size(90.dp)
+                .clip(CircleShape)
+                .background(Mint),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.Default.SupportAgent,
+                null,
+                tint = Forest,
+                modifier = Modifier.size(55.dp)
+            )
+        }
+
+        Spacer(Modifier.height(15.dp))
+
+        Text(
+            strings.supportTitle,
+            fontSize = 21.sp,
+            fontWeight = FontWeight.Bold,
+            color = Ink
+        )
+
+        Text(
+            strings.supportBody,
+            color = Muted,
+            modifier = Modifier.padding(vertical = 12.dp)
+        )
+
+        Button(
+            onClick = {
+                context.startActivity(
+                    Intent(
+                        Intent.ACTION_VIEW,
+                        Uri.parse(HELP_URL)
+                    )
+                )
+            }
+        ) {
+            Icon(Icons.AutoMirrored.Filled.Chat, null)
+            Spacer(Modifier.width(8.dp))
+            Text(strings.contactOnWhatsApp)
+        }
+    }
+}
+
+/* ---------------------------------------------------------------
+ * HELPERS
+ * --------------------------------------------------------------- */
+
+private fun categoryMatches(
+    actual: String,
+    selected: String
+): Boolean {
+    val a = actual.lowercase(Locale.ROOT)
+    return when (selected) {
+        "Fresh Vegetables" ->
+            a.contains("vegetable") || a.contains("sabzi")
+        "Fresh Fruits" ->
+            a.contains("fruit") || a.contains("phal")
+        "Fresh Meat" ->
+            a.contains("meat") ||
+                    a.contains("chicken") ||
+                    a.contains("beef") ||
+                    a.contains("mutton")
+        "Fast Food & Juice" ->
+            a.contains("fast") ||
+                    a.contains("food") ||
+                    a.contains("juice")
+        "Grocery" ->
+            a.contains("grocery") || a.contains("general")
+        else -> a.contains(selected, true)
+    }
+}
+
+private fun formatMoney(value: Double): String {
+    return if (value % 1.0 == 0.0) {
+        value.toLong().toString()
+    } else {
+        String.format(Locale.US, "%.2f", value)
+    }
+}
+
+/* ---------------------------------------------------------------
+ * NETWORK - PRODUCTS (UNCHANGED)
+ * --------------------------------------------------------------- */
+
+private fun fetchProducts(): List<StoreProduct> {
+    val connection =
+        URL(PRODUCTS_API).openConnection() as HttpURLConnection
+    connection.requestMethod = "GET"
+    connection.connectTimeout = 20000
+    connection.readTimeout = 30000
+
+    try {
+        val code = connection.responseCode
+        val stream = if (code in 200..299) {
+            connection.inputStream
+        } else {
+            connection.errorStream
+        }
+        val response = stream?.bufferedReader()?.use {
+            it.readText()
+        } ?: ""
+
+        if (code !in 200..299) {
+            throw IllegalStateException("HTTP $code")
+        }
+
+        val root = response.trim()
+
+        val array = when {
+            root.startsWith("[") -> JSONArray(root)
+            root.startsWith("{") -> {
+                val obj = JSONObject(root)
+                when {
+                    obj.opt("products") is JSONArray ->
+                        obj.getJSONArray("products")
+                    obj.opt("data") is JSONArray ->
+                        obj.getJSONArray("data")
+                    obj.opt("body") is JSONArray ->
+                        obj.getJSONArray("body")
+                    obj.opt("data") is JSONObject &&
+                            obj.getJSONObject("data").opt("products") is JSONArray ->
+                        obj.getJSONObject("data").getJSONArray("products")
+                    else -> JSONArray()
+                }
+            }
+            else -> JSONArray()
+        }
+
+        val result = mutableListOf<StoreProduct>()
+
+        for (i in 0 until array.length()) {
+            val item = array.optJSONObject(i) ?: continue
+            val stock = item.optDouble("Stock", 0.0)
+            // quantities are whole units, so less than 1 in stock cannot be ordered
+            if (stock < 1) continue
+
+            result.add(
+                StoreProduct(
+                    code = item.optString("Code"),
+                    name = item.optString("Product"),
+                    price = item.optDouble("Price", 0.0),
+                    unit = item.optString("Unit"),
+                    category = item.optString("Category"),
+                    stock = stock,
+                    imageUrl = item.optString("ImageURL")
+                )
+            )
+        }
+        return result
+    } finally {
+        connection.disconnect()
+    }
+}
+
+/* ---------------------------------------------------------------
+ * NETWORK - ORDER SUBMIT (UNCHANGED)
+ * --------------------------------------------------------------- */
+
+private data class OrderResult(
+    val success: Boolean,
+    val statusCode: String,
+    val message: String
+)
+
+private fun submitOrder(
+    context: Context,
+    orderId: String,
+    customerName: String,
+    mobile: String,
+    address: String,
+    payment: String,
+    items: List<JSONObject>,
+    subtotal: Double,
+    delivery: Double,
+    total: Double,
+    screenshot: Uri?,
+    cashSuccessTemplate: String,
+    screenshotSuccessTemplate: String
+): OrderResult {
+
+    val body = JSONObject().apply {
+        put("OrderID", orderId)
+        put("Date", System.currentTimeMillis().toString())
+        put("CustomerName", customerName)
+        put("Mobile", mobile)
+        put("Address", address)
+        put("Payment", payment)
+        put("Items", JSONArray(items))
+        put("Subtotal", subtotal)
+        put("Delivery", delivery)
+        put("Total", total)
+    }
+
+    val connection =
+        URL(ORDER_API).openConnection() as HttpURLConnection
+
+    try {
+        connection.requestMethod = "POST"
+        connection.connectTimeout = 30000
+        connection.readTimeout = 60000
+        connection.doOutput = true
+
+        if (payment == "Cash") {
+            connection.setRequestProperty(
+                "Content-Type",
+                "application/json; charset=UTF-8"
+            )
+            connection.outputStream.use {
+                it.write(body.toString().toByteArray(Charsets.UTF_8))
+            }
+        } else {
+            val uri = screenshot ?: return OrderResult(false, "", "")
+            val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
+            val extension = when {
+                mime.contains("png") -> "png"
+                mime.contains("webp") -> "webp"
+                else -> "jpg"
+            }
+
+            val boundary = "----INSHOP${System.currentTimeMillis()}"
+            connection.setRequestProperty(
+                "Content-Type",
+                "multipart/form-data; boundary=$boundary"
+            )
+
+            connection.outputStream.use { output ->
+
+                fun writeField(name: String, value: String) {
+                    output.write("--$boundary\r\n".toByteArray())
+                    output.write(
+                        "Content-Disposition: form-data; name=\"$name\"\r\n\r\n"
+                            .toByteArray()
+                    )
+                    output.write(value.toByteArray(Charsets.UTF_8))
+                    output.write("\r\n".toByteArray())
+                }
+
+                val keys = body.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    writeField(key, body.get(key).toString())
+                }
+
+                val input = context.contentResolver.openInputStream(uri)
+                    ?: return OrderResult(false, "", "")
+
+                output.write("--$boundary\r\n".toByteArray())
+                output.write(
+                    "Content-Disposition: form-data; name=\"data\"; filename=\"payment-$orderId.$extension\"\r\n"
+                        .toByteArray()
+                )
+                output.write(
+                    "Content-Type: $mime\r\n\r\n".toByteArray()
+                )
+                // copied straight to the request, not held twice in memory
+                input.use { it.copyTo(output) }
+                output.write("\r\n--$boundary--\r\n".toByteArray())
+            }
+        }
+
+        val responseCode = connection.responseCode
+        val responseStream = if (responseCode in 200..299) {
+            connection.inputStream
+        } else {
+            connection.errorStream
+        }
+
+        val response = responseStream?.bufferedReader()?.use {
+            it.readText()
+        } ?: ""
+
+        if (responseCode !in 200..299) {
+            return OrderResult(false, "", "")
+        }
+
+        val result = try {
+            JSONObject(response)
+        } catch (e: Exception) {
+            return OrderResult(false, "", "")
+        }
+
+        if (result.optBoolean("success", false)) {
+            val status = result.optString(
+                "status",
+                if (payment == "Cash") "Pending"
+                else "Pending Verification"
+            )
+            val template =
+                if (payment == "Cash") cashSuccessTemplate
+                else screenshotSuccessTemplate
+            return OrderResult(
+                true,
+                status,
+                template.replace("%s", status)
+            )
+        }
+
+        return OrderResult(
+            false, "",
+            result.optString("message", "")
+        )
+    } finally {
+        connection.disconnect()
+    }
+}
+
+/* ---------------------------------------------------------------
+ * NETWORK - ORDER STATUS
+ * --------------------------------------------------------------- */
+
+private fun fetchOrderStatus(orderId: String): String? {
+    if (orderId.isBlank()) return null
+
+    val encoded = try {
+        URLEncoder.encode(orderId, "UTF-8")
+    } catch (e: Exception) {
+        orderId
+    }
+
+    val urlString = "$ORDER_STATUS_API?OrderID=$encoded"
+
+    val connection =
+        URL(urlString).openConnection() as HttpURLConnection
+
+    try {
+        connection.requestMethod = "GET"
+        connection.connectTimeout = 15000
+        connection.readTimeout = 15000
+        connection.setRequestProperty("Accept", "application/json")
+
+        val responseCode = connection.responseCode
+        if (responseCode !in 200..299) return null
+
+        val response = connection.inputStream.bufferedReader().use {
+            it.readText()
+        }
+
+        if (response.isBlank()) return null
+
+        val json = try {
+            JSONObject(response)
+        } catch (e: Exception) {
+            return null
+        }
+
+        if (!json.optBoolean("success", false)) return null
+
+        val status = json.optString("Status", "").trim()
+        return status.ifBlank { null }
+    } catch (e: Exception) {
+        return null
+    } finally {
+        connection.disconnect()
+    }
+}
